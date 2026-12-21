@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가계부</title>
+<style>
+  :root {
+    --bg: #f4f6fb;
+    --card: #ffffff;
+    --text: #1c2333;
+    --muted: #6b7489;
+    --line: #e6e9f2;
+    --accent: #4f6bed;
+    --accent-soft: #e8ecfe;
+    --ok: #1fa971;
+    --warn: #e5484d;
+    --warn-soft: #fdecec;
+    --ok-soft: #e4f6ee;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(20,30,60,.04), 0 8px 24px rgba(20,30,60,.06);
+    --c-food: #f59e0b;
+    --c-shop: #4f6bed;
+    --c-sub: #14b8a6;
+    --c-etc: #8b5cf6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1320; --card: #181d2e; --text: #eceff8; --muted: #98a2bb;
+      --line: #262c42; --accent: #7b8fff; --accent-soft: #232a4a;
+      --warn-soft: #3a1e24; --ok-soft: #173229;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
+    }
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 20px 64px; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 28px; flex-wrap: wrap; }
+  header h1 { font-size: 28px; letter-spacing: -.02em; }
+  header p { color: var(--muted); font-size: 14px; margin-top: 2px; }
+  .pill { font-size: 13px; color: var(--accent); background: var(--accent-soft); padding: 6px 12px; border-radius: 999px; font-weight: 600; }
+
+  .grid { display: grid; gap: 16px; }
+  .stats { grid-template-columns: repeat(4, 1fr); margin-bottom: 16px; }
+  .two { grid-template-columns: 1fr 1fr; margin-bottom: 16px; }
+  @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } }
+  @media (max-width: 480px) { .stats { grid-template-columns: 1fr; } }
+
+  .card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px; border: 1px solid var(--line); }
+  .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+  .stat .label { font-size: 13px; color: var(--muted); }
+  .stat .value { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .stat .value small { font-size: 14px; font-weight: 600; color: var(--muted); margin-left: 2px; }
+  .stat .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .stat.hero { background: linear-gradient(135deg, #4f6bed, #7a5cf0); color: #fff; border: none; }
+  .stat.hero .label, .stat.hero .value small, .stat.hero .sub { color: rgba(255,255,255,.8); }
+
+  /* 카테고리 막대 */
+  .bar-row { margin-bottom: 14px; }
+  .bar-row:last-child { margin-bottom: 0; }
+  .bar-head { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; }
+  .bar-head b { font-variant-numeric: tabular-nums; }
+  .track { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; position: relative; }
+  .fill { height: 100%; border-radius: 999px; width: 0; transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+
+  /* 한도 */
+  .limit .meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .badge { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .badge.ok { color: var(--ok); background: var(--ok-soft); }
+  .badge.bad { color: var(--warn); background: var(--warn-soft); }
+  .fill.bad { background: var(--warn) !important; }
+
+  /* 표 */
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 0 10px 10px; border-bottom: 1px solid var(--line); }
+  td { padding: 13px 10px; border-bottom: 1px solid var(--line); }
+  tr:last-child td { border-bottom: none; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .tag { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+  tr.new { animation: flash 1.6s ease; }
+  @keyframes flash { from { background: var(--accent-soft); } to { background: transparent; } }
+  .table-scroll { overflow-x: auto; }
+
+  /* 폼 */
+  form { display: grid; grid-template-columns: repeat(4, 1fr) auto; gap: 10px; align-items: end; }
+  @media (max-width: 860px) { form { grid-template-columns: 1fr 1fr; } form button { grid-column: 1 / -1; } }
+  label { font-size: 12px; color: var(--muted); font-weight: 600; display: block; margin-bottom: 4px; }
+  input, select {
+    width: 100%; font: inherit; font-size: 14px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--bg); color: var(--text); outline: none;
+  }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  button {
+    font: inherit; font-weight: 700; font-size: 14px; padding: 10px 22px; border: none; border-radius: 10px;
+    background: var(--accent); color: #fff; cursor: pointer; transition: transform .1s, filter .15s;
+  }
+  button:hover { filter: brightness(1.08); }
+  button:active { transform: scale(.97); }
+  .err { color: var(--warn); font-size: 13px; margin-top: 10px; min-height: 18px; }
+  .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 20px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>💰 가계부</h1>
+      <p>월간 지출 현황과 카테고리별 한도를 한눈에 확인하세요</p>
+    </div>
+    <span class="pill" id="period">2026년 5월</span>
+  </header>
+
+  <section class="grid stats">
+    <div class="card stat hero"><div class="label">총 지출</div><div class="value" id="s-total">-</div><div class="sub" id="s-count"></div></div>
+    <div class="card stat"><div class="label">최다 지출 카테고리</div><div class="value" id="s-top">-</div><div class="sub" id="s-top-amt"></div></div>
+    <div class="card stat"><div class="label">1건당 평균</div><div class="value" id="s-avg">-</div><div class="sub">거래 건수 기준</div></div>
+    <div class="card stat"><div class="label">한도 초과</div><div class="value" id="s-over">-</div><div class="sub" id="s-over-sub"></div></div>
+  </section>
+
+  <section class="grid two">
+    <div class="card"><h2>카테고리별 지출</h2><div id="categories"></div></div>
+    <div class="card"><h2>한도 현황</h2><div id="limits"></div></div>
+  </section>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>거래 추가</h2>
+    <form id="form">
+      <div><label>날짜</label><input type="date" name="date" required></div>
+      <div><label>가게</label><input name="store" placeholder="예) 스타벅스" required></div>
+      <div><label>카테고리</label>
+        <select name="category"><option>식비</option><option>쇼핑</option><option>구독</option></select></div>
+      <div><label>금액 (원)</label><input type="number" name="amount" min="1" placeholder="0" required></div>
+      <button type="submit">추가</button>
+    </form>
+    <div class="err" id="err"></div>
+  </section>
+
+  <section class="card">
+    <h2>거래 내역</h2>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>날짜</th><th>가게</th><th>카테고리</th><th class="num">금액</th></tr></thead>
+        <tbody id="tx"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const won = n => n.toLocaleString("ko-KR") + "원";
+const COLORS = { "식비": "var(--c-food)", "쇼핑": "var(--c-shop)", "구독": "var(--c-sub)" };
+const color = c => COLORS[c] || "var(--c-etc)";
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+const get = p => fetch(p).then(r => r.json());
+
+let newest = null;
+
+async function load() {
+  const [tx, cats, limits, report] = await Promise.all(
+    ["/transactions", "/categories", "/limits", "/report"].map(get));
+
+  // 요약 카드
+  $("s-total").innerHTML = report.total_amount.toLocaleString("ko-KR") + "<small>원</small>";
+  $("s-count").textContent = `총 ${report.count}건`;
+  $("s-top").textContent = report.top_category ?? "-";
+  $("s-top-amt").textContent = report.top_category ? won(report.top_amount) : "";
+  $("s-avg").innerHTML = report.average.toLocaleString("ko-KR") + "<small>원</small>";
+  const over = limits.filter(l => l.exceeded);
+  $("s-over").innerHTML = over.length + "<small>개</small>";
+  $("s-over-sub").textContent = over.length ? over.map(l => l.category).join(", ") : "모든 카테고리 정상";
+
+  // 카테고리 막대
+  const max = Math.max(1, ...Object.values(cats));
+  $("categories").innerHTML = Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([c, v]) => `
+    <div class="bar-row">
+      <div class="bar-head"><span><i class="dot" style="background:${color(c)}"></i>${esc(c)}</span><b>${won(v)}</b></div>
+      <div class="track"><div class="fill" data-w="${v / max * 100}" style="background:${color(c)}"></div></div>
+    </div>`).join("") || '<div class="empty">데이터가 없습니다</div>';
+
+  // 한도
+  $("limits").innerHTML = limits.map(l => {
+    const pct = l.used / l.limit * 100;
+    return `
+    <div class="bar-row limit">
+      <div class="bar-head">
+        <span>${esc(l.category)} <span class="badge ${l.exceeded ? "bad" : "ok"}">${l.exceeded ? "초과 ⚠️" : "정상 ✅"}</span></span>
+        <b>${won(l.used)} / ${won(l.limit)}</b>
+      </div>
+      <div class="track"><div class="fill ${l.exceeded ? "bad" : ""}" data-w="${Math.min(pct, 100)}" style="background:${color(l.category)}"></div></div>
+      <div class="meta"><span>${Math.round(pct)}% 사용</span><span>${l.exceeded ? "초과 " + won(l.over) : "잔여 " + won(l.limit - l.used)}</span></div>
+    </div>`;
+  }).join("");
+
+  requestAnimationFrame(() => requestAnimationFrame(() =>
+    document.querySelectorAll(".fill").forEach(f => f.style.width = f.dataset.w + "%")));
+
+  // 거래 내역 (최신순)
+  $("tx").innerHTML = [...tx].reverse().map((t, i) => `
+    <tr class="${newest && i === 0 ? "new" : ""}">
+      <td>${esc(t.date)}</td><td>${esc(t.store)}</td>
+      <td><span class="tag" style="background:color-mix(in srgb, ${color(t.category)} 16%, transparent);color:${color(t.category)}">${esc(t.category)}</span></td>
+      <td class="num">${won(t.amount)}</td>
+    </tr>`).join("") || '<tr><td colspan="4" class="empty">거래 내역이 없습니다</td></tr>';
+  newest = null;
+
+  if (tx.length) {
+    const d = new Date(tx[tx.length - 1].date);
+    $("period").textContent = `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
+  }
+}
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("err").textContent = "";
+  const f = e.target, body = Object.fromEntries(new FormData(f));
+  body.amount = parseInt(body.amount, 10);
+  const r = await fetch("/transactions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  if (!r.ok) { $("err").textContent = "추가하지 못했습니다. 입력값을 확인해 주세요."; return; }
+  f.reset(); f.date.valueAsDate = new Date();
+  newest = true;
+  load();
+});
+
+document.querySelector("input[name=date]").valueAsDate = new Date();
+load();
+</script>
+</body>
+</html>
